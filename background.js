@@ -1184,8 +1184,9 @@ async function syncAssignments() {
 
     assignments.forEach(assignment => {
       const oldAssignment = oldAssignmentMap.get(assignment.eventId);
-      if (oldAssignment?.kind === 'report') {
-        for (const key of ['kind', 'reportType', 'reportKey', 'group', 'sources', 'timeKnown', 'endTime', 'manuallyEdited']) {
+      // E3 events carry no coursework kind; keep a user's exam/report conversion.
+      if (['exam', 'report'].includes(oldAssignment?.kind)) {
+        for (const key of ['kind', 'reportType', 'reportKey', 'examType', 'examKey', 'location', 'scope', 'group', 'sources', 'timeKnown', 'endTime', 'manuallyEdited']) {
           if (Object.prototype.hasOwnProperty.call(oldAssignment, key)) assignment[key] = oldAssignment[key];
         }
         if (oldAssignment.manuallyEdited) Object.assign(assignment, { name: oldAssignment.name, course: oldAssignment.course, deadline: oldAssignment.deadline });

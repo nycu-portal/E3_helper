@@ -187,7 +187,7 @@ test('assignment sync preserves E3 report classification, manual dates and sourc
   const storage = { assignments: [original], assignmentStatuses: { 42: 'submitted' } };
   const app = worker(storage);
   app.console = { log() {}, error() {} }; app.getSesskey = async () => 'fixture'; app.getE3SyncOrigin = async () => 'https://e3p.nycu.edu.tw';
-  app.fetchWithTimeout = async () => ({ ok: true, json: async () => [{ data: { events: [{ id: 42, name: 'Server title', timestart: Math.floor((deadline+86400000)/1000), course: { id: 1, fullname: 'Course' }, url: original.url }] } }] });
+  app.fetchWithTimeout = async () => ({ ok: true, json: async () => [{ data: { events: [{ id: 42, modulename: 'assign', name: 'Server title', timesort: Math.floor((deadline+86400000)/1000), course: { id: 1, fullname: 'Course' }, url: original.url }] } }] });
   app.checkAssignmentSubmissionStatus = async () => null; app.detectAndNotifyNewAssignments = async () => {};
   const background = fs.readFileSync(require.resolve('../background.js'), 'utf8'), start = background.indexOf('async function syncAssignments(');
   vm.runInContext(background.slice(start, background.indexOf('\n}\n', start) + 2), app);
@@ -196,4 +196,20 @@ test('assignment sync preserves E3 report classification, manual dates and sourc
   assert.equal(saved.kind, 'report'); assert.equal(saved.reportType, 'submission'); assert.equal(saved.reportKey, original.reportKey);
   assert.equal(saved.deadline, deadline); assert.equal(saved.name, original.name); assert.equal(saved.manualStatus, 'submitted');
   assert.equal(saved.url, original.url);
+});
+
+test('assignment sync keeps an E3 item the user converted to an exam', async () => {
+  const deadline = Date.now() + 86400000;
+  const original = { eventId: '43', name: 'Midterm', kind: 'exam', examType: 'midterm', deadline, course: 'Course', courseId: '1', manuallyEdited: true, timeKnown: 'exact', endTime: null, manualStatus: 'pending', url: 'https://e3p.nycu.edu.tw/mod/assign/view.php?id=43' };
+  const storage = { assignments: [original], assignmentStatuses: {} };
+  const app = worker(storage);
+  app.console = { log() {}, error() {} }; app.getSesskey = async () => 'fixture'; app.getE3SyncOrigin = async () => 'https://e3p.nycu.edu.tw';
+  app.fetchWithTimeout = async () => ({ ok: true, json: async () => [{ data: { events: [{ id: 43, modulename: 'assign', name: 'HW 3', timesort: Math.floor((deadline + 86400000) / 1000), course: { id: 1, fullname: 'Course' }, url: original.url }] } }] });
+  app.checkAssignmentSubmissionStatus = async () => null; app.detectAndNotifyNewAssignments = async () => {};
+  const background = fs.readFileSync(require.resolve('../background.js'), 'utf8'), start = background.indexOf('async function syncAssignments(');
+  vm.runInContext(background.slice(start, background.indexOf('\n}\n', start) + 2), app);
+  await app.syncAssignments();
+  const saved = storage.assignments.find(a => a.eventId === '43');
+  assert.equal(saved.kind, 'exam'); assert.equal(saved.examType, 'midterm');
+  assert.equal(saved.name, 'Midterm'); assert.equal(saved.deadline, deadline);
 });
