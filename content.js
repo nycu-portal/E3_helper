@@ -4355,7 +4355,7 @@ function setAssignmentModalKind(kind) {
   nameInput.placeholder = uiText(isExamEntry ? '例：期中考' : '例：期末專題報告');
   const timeInput = document.getElementById('e3-helper-assignment-time');
   if (isExamEntry && timeInput.value === '23:59') timeInput.value = '09:00';
-  if (!isExamEntry && timeInput.value === '09:00') timeInput.value = '23:59';
+  if (kind === 'assignment' && timeInput.value === '09:00') timeInput.value = '23:59';
 }
 
 // 更新側欄內容
@@ -7304,7 +7304,12 @@ async function fetchExamSourceText(item) {
     ? ['.mail_content', '.message-content', '#mail_content', '#region-main']
     : ['.post-content-container', '[data-region="post-content"]', '.posting', '#region-main'];
   const node = selectors.map(selector => doc.querySelector(selector)).find(Boolean);
-  return (node?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+  if (!node) return '';
+  // DOMParser documents are not rendered, so innerText cannot preserve their
+  // paragraphs. Keep explicit block boundaries before reading textContent.
+  node.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+  node.querySelectorAll('p, div, li, tr, h1, h2, h3, h4').forEach(block => block.append('\n'));
+  return (node.textContent || '').replace(/[^\S\n]+/g, ' ').replace(/\n\s*\n/g, '\n').trim().slice(0, 2000);
 }
 
 // 公告與信件：有 AI 時讀內文抽取考試；沒有 AI 時用文字中的日期產生低信心建議。

@@ -17,7 +17,7 @@ const path = require('node:path');
     await context.route('https://**/*', async route => {
       const url = route.request().url();
       let body = '<!doctype html><html><body>Offline report fixture</body></html>', contentType = 'text/html';
-      if (url.includes('/post/1')) body = `<div class="posting">Final report ${due} presentation; ${later} submission due</div>`;
+      if (url.includes('/post/1')) body = `<div class="posting"><p>Final report ${due} presentation、${later} submission due</p><p>Homework due ${day(new Date(Date.now() + 3 * 86400000))}</p></div>`;
       if (url.includes('/courseextension/index.php')) body = '<div id="region-main"><a href="https://e3p.nycu.edu.tw/pluginfile.php/1/syllabus.pdf">Syllabus.pdf</a><a href="https://e3p.nycu.edu.tw/pluginfile.php/2/syllabus.docx">Syllabus.docx</a></div>';
       if (url.includes('/pluginfile.php/1')) { body = '%PDF-1.4\nOffline syllabus fixture'; contentType = 'application/pdf'; }
       if (url.includes('/pluginfile.php/2')) {
@@ -48,6 +48,7 @@ const path = require('node:path');
     assert.equal(await page.locator(`${coursework} [data-exam-suggestion^="report:"]`).count(), 2);
     assert.equal(await page.locator(`${coursework} [data-exam-suggestion^="exam:"]`).count(), 1);
     const suggestions = await worker.evaluate(() => chrome.storage.local.get('reportSuggestions'));
+    assert.ok(suggestions.reportSuggestions.every(s => s.candidates.length === 1), 'Unrelated homework must not become another report date');
     const presentation = suggestions.reportSuggestions.find(s => s.reportType === 'presentation');
     const submission = suggestions.reportSuggestions.find(s => s.reportType === 'submission');
     const card = (p, s, panel=coursework) => p.locator(`${panel} [data-exam-suggestion]`).filter({ has: p.locator(`[data-exam-action="accept"]`) }).filter({ hasText: s.reportType === 'submission' ? 'Submission' : 'Presentation' });

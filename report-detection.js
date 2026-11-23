@@ -3,13 +3,18 @@
   'use strict';
   const exams = root.E3ExamDetection || (typeof require === 'function' ? require('./exam-detection.js') : null);
   const TYPES = ['presentation', 'submission'];
-  const VERSION = 2;
+  const VERSION = 3;
   const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
   function hasReportKeyword(text) {
     return /\b(?:reports?|presentations?|projects?)\b|報告|發表|專題/i.test(String(text || '')) && !/事故報告|天氣報告|bug report|weather report/i.test(text);
   }
+  function explicitReportType(text) {
+    if (/繳交|提交|截止|書面|交件|\b(?:submit|submission|due|deadline|written)\b/i.test(text)) return 'submission';
+    if (/發表|口頭|簡報|\b(?:presentations?|present|oral)\b/i.test(text)) return 'presentation';
+    return null;
+  }
   function reportType(text) {
-    return /繳交|提交|截止|書面|交件|\b(?:submit|submission|due|deadline|written)\b/i.test(text) ? 'submission' : 'presentation';
+    return explicitReportType(text) || 'presentation';
   }
   function nameOf(text) {
     const base = String(text || '').replace(/<[^>]*>/g, ' ')
@@ -40,17 +45,31 @@
     const out = [];
     // Keep each dated clause separate, so submission and presentation dates cannot leak into one another.
     let title = hasReportKeyword(source.label) ? nameOf(source.label) : '';
+    let currentType = reportType(source.label);
     let currentGroup = String(source.label || '').match(/(?:第?\s*\d+\s*組|\bgroup\s*[\w-]+)/i)?.[0] || '';
-    for (const line of String(text || '').replace(/<[^>]*>/g, ' ').split(/\n|[；;，]|,(?=\s*\d)|\band\s+(?=group\s|\d)/i)) {
+    for (const line of String(text || '').replace(/<[^>]*>/g, ' ').split(/\n|[；;，、]|,(?=\s*(?:\d|group\s))|\band\s+(?=group\s|\d|submission\b|presentation\b|due\b|submit\b)/i)) {
+      // A new ordinary task ends the report context. A bare “due” on a later
+      // homework/exam line is not evidence of another report deadline.
+      if (!hasReportKeyword(line) && /\b(?:homework|assignments?|exams?|quizzes|quiz|tests?)\b|作業|考試|期中考|期末考|測驗|小考/i.test(line)) {
+        title = ''; currentGroup = ''; currentType = 'presentation';
+        continue;
+      }
       const explicitGroup = line.match(/(?:第?\s*\d+\s*組|\bgroup\s*[\w-]+)/i)?.[0] || '';
       if (hasReportKeyword(line)) {
         const name = nameOf(line);
-        if (normalize(name) !== normalize(title)) currentGroup = '';
-        title = name;
+        const actionOnly = /^(?:presentations?|發表|口頭發表)$/i.test(name.replace(/[:：]/g, '').trim());
+        if (!(title && actionOnly)) {
+          if (normalize(name) !== normalize(title)) {
+            currentGroup = '';
+            currentType = reportType(line);
+          }
+          title = name;
+        }
       }
+      currentType = explicitReportType(line) || currentType;
       if (explicitGroup) currentGroup = explicitGroup;
       if (!hasReportKeyword(line) && !(title && /繳交|提交|發表|presentation|due|submit|第?\s*\d+\s*組|\bgroup\s/i.test(line))) continue;
-      const type = reportType(line);
+      const type = currentType;
       const fullDates = [...line.matchAll(/(?<!\d)(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/g)];
       let dates;
       if (fullDates.length) dates = fullDates.flatMap((match, index) => {
@@ -65,7 +84,7 @@
       for (const found of dates) {
         const exact = found.clock || (found.timeKnown === 'exact' ? `${new Date(found.deadline).getHours()}:${String(new Date(found.deadline).getMinutes()).padStart(2, '0')}` : null);
         const group = currentGroup;
-        const c = makeCandidate({ ...course, ...source, name: hasReportKeyword(line) ? nameOf(line) : nameOf(title), group, reportType: type,
+        const c = makeCandidate({ ...course, ...source, name: title, group, reportType: type,
           ...withTime(new Date(found.deadline), type, course, exact), excerpt: line.trim().slice(0, 160), confidence: 'low' });
         if (c) out.push(c);
       }
@@ -114,7 +133,12 @@
     }
     return [...map.values()].filter(s => s.candidates.length).map(s => {
       const best = exams.preferredCandidate(s.candidates), confirmed = assignments.find(a => a.reportKey === s.id), fingerprint = exams.fingerprint(s.candidates);
-      if (confirmed) s.state = (best.deadline !== confirmed.deadline && (exams.dayKey(best.deadline) !== exams.dayKey(confirmed.deadline) || best.timeKnown !== 'date-only')) && fingerprint !== s.resolvedFingerprint ? 'update' : 'accepted';
+      if (confirmed) {
+        const differs = exams.dayKey(best.deadline) !== exams.dayKey(confirmed.deadline) ||
+          (['exact', 'class-slot'].includes(best.timeKnown) &&
+            (confirmed.timeKnown === 'date-only' || Number(best.deadline) !== Number(confirmed.deadline)));
+        s.state = differs && fingerprint !== s.resolvedFingerprint ? 'update' : 'accepted';
+      }
       else if (s.state === 'accepted' || s.state === 'update' || s.state === 'dismissed') s.state = fingerprint === s.resolvedFingerprint ? 'dismissed' : 'new';
       return s;
     }).filter(s => s.state === 'accepted' || Math.max(...s.candidates.map(c => c.deadline)) >= now - 86400000);

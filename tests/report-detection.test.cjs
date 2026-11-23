@@ -166,10 +166,10 @@ test('one AI call extracts mixed exams/reports, invalid output falls back locall
     callSummaryProvider: async prompt => { calls++; assert.match(prompt, /reports/); return JSON.stringify({ exams: [{ source: 1, examType: 'final', date }], reports: [{ source: 1, reportType: 'submission', name: 'Final report', date }] }); } });
   await app.scanAnnouncementExams();
   assert.equal(calls, 1); assert.equal(app.lastMerge.candidates.length, 2);
-  assert.equal(storage.examExtractionCache['announcement:1'].mode, '2:ai');
+  assert.equal(storage.examExtractionCache['announcement:1'].mode, `${reports.VERSION}:ai`);
   app.callSummaryProvider = async () => '{invalid';
   await app.scanAnnouncementExams({ force: true });
-  assert.equal(storage.examExtractionCache['announcement:1'].mode, '2:regex');
+  assert.equal(storage.examExtractionCache['announcement:1'].mode, `${reports.VERSION}:regex`);
   assert.ok(app.lastMerge.candidates.some(c => c.kind === 'report'));
 });
 
@@ -212,4 +212,67 @@ test('assignment sync keeps an E3 item the user converted to an exam', async () 
   const saved = storage.assignments.find(a => a.eventId === '43');
   assert.equal(saved.kind, 'exam'); assert.equal(saved.examType, 'midterm');
   assert.equal(saved.name, 'Midterm'); assert.equal(saved.deadline, deadline);
+});
+
+test('self-review: inline Chinese and English milestones remain separate reports', () => {
+  for (const text of [
+    '期末報告 12/8 發表、12/15 繳交',
+    'Final report presentation 12/8 and submission due 12/15'
+  ]) {
+    const found = reports.detectText(text, course, source);
+    assert.deepEqual(found.map(c => [c.reportType, exams.dayKey(c.deadline)]), [
+      ['presentation', '2026-12-08'], ['submission', '2026-12-15']
+    ], text);
+    assert.equal(found[0].name, found[1].name);
+    assert.equal(reports.mergeSuggestions([], found, [], now).length, 2);
+  }
+});
+
+test('self-review: inline group schedules retain separate identities and written milestone context', () => {
+  const found = reports.detectText('Final report: Group 1 12/8, Group 2 12/15', course, source);
+  assert.deepEqual(found.map(c => c.group), ['Group 1', 'Group 2']);
+  assert.equal(reports.mergeSuggestions([], found, [], now).length, 2);
+  const written = reports.detectText('Written report\nGroup 1 12/8\nGroup 2 12/15', course, source);
+  assert.deepEqual(written.map(c => c.reportType), ['submission', 'submission']);
+  assert.ok(written.every(c => new Date(c.deadline).getHours() === 23 && c.timeKnown === 'date-only'));
+});
+
+test('self-review: unrelated homework and exams cannot inherit a previous report title', () => {
+  for (const next of ['Homework due 12/15', 'Assignment due 12/15', '作業 12/15 繳交', 'Final exam due 12/15']) {
+    const found = reports.detectText(`Final report due 12/8\n${next}\nDue 12/22`, course, source);
+    assert.equal(found.length, 1, next);
+    assert.equal(found[0].deadline, at(8, 23, 59));
+  }
+});
+
+test('self-review: changing a report milestone preserves its entered 09:00 time', () => {
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { value: '', style: {} });
+    return elements.get(id);
+  };
+  element('e3-helper-assignment-kind').value = 'report';
+  element('e3-helper-report-type').value = 'submission';
+  element('e3-helper-assignment-time').value = '09:00';
+  const app = vm.createContext({ uiText: value => value, document: { getElementById: element } });
+  vm.runInContext(contentFunction('setAssignmentModalKind'), app);
+  app.setAssignmentModalKind('report');
+  assert.equal(element('e3-helper-assignment-time').value, '09:00');
+  app.setAssignmentModalKind('assignment');
+  assert.equal(element('e3-helper-assignment-time').value, '23:59');
+});
+
+test('self-review: an explicit 23:59 deadline upgrades an accepted date-only report', () => {
+  const dateOnly = candidate();
+  const initial = reports.mergeSuggestions([], [dateOnly], [], now);
+  const accepted = reports.toReportAssignment(initial[0], dateOnly);
+  initial[0].state = 'accepted';
+  initial[0].resolvedFingerprint = exams.fingerprint(initial[0].candidates);
+  const exact = { ...dateOnly, timeKnown: 'exact', seenAt: now + 1 };
+  const updated = reports.mergeSuggestions(initial, [exact], [accepted], now);
+  assert.equal(updated[0].state, 'update');
+  assert.equal(accepted.timeKnown, 'date-only');
+  const confirmed = reports.toReportAssignment(updated[0], exact, accepted);
+  updated[0].resolvedFingerprint = exams.fingerprint(updated[0].candidates);
+  assert.equal(reports.mergeSuggestions(updated, [exact], [confirmed], now)[0].state, 'accepted');
 });

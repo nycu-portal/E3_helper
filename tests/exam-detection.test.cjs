@@ -571,7 +571,7 @@ test('editing exam names preserves unknown start times and class-slot durations'
 
 test('refreshing an older announcement keeps its complete evidence beyond 200 cached candidates', async () => {
   const items = Array.from({ length: 210 }, (_, i) => ({ id: String(i), title: 'Final exam', courseId: String(i), timestamp: Date.now() - i * 1000, url: 'post/' + i }));
-  const cache = Object.fromEntries(items.map(item => ['announcement:' + item.id, { mode: '2:regex', at: Date.now(),
+  const cache = Object.fromEntries(items.map(item => ['announcement:' + item.id, { mode: `${require('../report-detection.js').VERSION}:regex`, at: Date.now(),
     sourceKey: JSON.stringify([item.title, item.timestamp, item.url, item.courseId, item.courseName]),
     candidates: [{ courseId: item.courseId, examType: 'final', deadline: at(2099, 11, 5), source: 'announcement', url: item.url }]
   }]));
