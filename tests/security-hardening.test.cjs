@@ -51,7 +51,7 @@ test('hardening is wired into downloads, redirects, links, and manifest permissi
   assert.ok(content.includes("rel.add('noreferrer')"));
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
   assert.equal(manifest.minimum_chrome_version, '93');
-  assert.equal(manifest.version, '2.3.0');
+  assert.equal(manifest.version, '2.6.0');
   assert.equal(manifest.host_permissions.includes('http://localhost:11434/*'), false);
 });
 

@@ -1633,6 +1633,11 @@ style.textContent += `
   .e3-helper-exam-card label { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; color: var(--e3-text); line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
   .e3-helper-exam-card label input { margin: 2px 0 0; flex: 0 0 auto; }
   .e3-helper-exam-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  a.e3-helper-assignment-item.e3-helper-with-calendar { border-bottom: 0 !important; padding-bottom: 8px; }
+  .e3-helper-calendar-actions { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--e3-border); }
+  .e3-helper-calendar-actions button { border: 0; padding: 0; background: transparent; color: var(--e3-text); text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: 12px; cursor: pointer; }
+  .e3-helper-calendar-actions button:hover { color: var(--e3-accent); }
+  .e3-helper-exam-actions button[data-calendar-action] { font-weight: normal; }
   .e3-helper-exam-actions button, .e3-helper-exam-link { min-height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12px; cursor: pointer; }
   .e3-helper-exam-link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--e3-text); text-decoration: underline; text-underline-offset: 3px; }
   .e3-helper-exam-warning { font-size: 12px; color: var(--e3-warning); }
@@ -4434,7 +4439,7 @@ async function updateSidebarContent() {
     `;
 
     return `
-      <a href="${hasValidUrl ? escapeHtml(assignment.url) : 'javascript:void(0);'}" target="${hasValidUrl ? '_blank' : '_self'}" class="e3-helper-body-text e3-helper-assignment-item ${statusClass}" data-event-id="${assignment.eventId}" ${!hasValidUrl && !isExamItem ? 'data-need-fetch="true"' : ''} style="text-decoration: none; cursor: pointer;">
+      <a href="${hasValidUrl ? escapeHtml(assignment.url) : 'javascript:void(0);'}" target="${hasValidUrl ? '_blank' : '_self'}" class="e3-helper-body-text e3-helper-assignment-item e3-helper-with-calendar ${statusClass}" data-event-id="${assignment.eventId}" ${!hasValidUrl && !isExamItem ? 'data-need-fetch="true"' : ''} style="text-decoration: none; cursor: pointer;">
         <div class="e3-helper-assignment-heading">
           <div class="e3-helper-assignment-name">${examBadge}${escapeHtml(assignment.name)}${urgentBadge}</div>
           <div class="e3-helper-assignment-course">${escapeHtml(assignment.course || uiText('(未知課程)'))}</div>
@@ -4449,6 +4454,10 @@ async function updateSidebarContent() {
           </span>
         </div>
       </a>
+      <div class="e3-helper-calendar-actions" data-calendar-event-id="${escapeHtml(String(assignment.eventId))}">
+        <button type="button" data-calendar-action="google">${uiText('加入 Google 行事曆')}</button>
+        <button type="button" data-calendar-action="ics">${uiText('下載 .ics')}</button>
+      </div>
     `;
   }).join('');
 
@@ -7183,6 +7192,8 @@ function renderExamSuggestionCard(suggestion, index) {
     <div class="e3-helper-exam-actions">
       <button type="button" class="e3-helper-primary" data-exam-action="accept">${uiText(isUpdate ? '更新日期' : '加入考試')}</button>
       <button type="button" class="e3-helper-secondary" data-exam-action="dismiss">${uiText(isUpdate ? '保持原日期' : '忽略')}</button>
+      <button type="button" class="e3-helper-secondary" data-calendar-action="google">${uiText('加入 Google 行事曆')}</button>
+      <button type="button" class="e3-helper-secondary" data-calendar-action="ics">${uiText('下載 .ics')}</button>
     </div>
   </article>`;
 }
@@ -7487,11 +7498,45 @@ async function openSyllabusScan() {
   });
 }
 
+function calendarItemFromAction(button) {
+  const card = button.closest('[data-exam-suggestion]');
+  if (card) {
+    const suggestion = examSuggestions.find(s => s.id === card.dataset.examSuggestion);
+    if (!suggestion) throw new Error(uiText('建議已變更，請重新掃描'));
+    const checked = card.querySelector('input[type="radio"]:checked');
+    const index = checked ? Number(checked.value) : -1;
+    const chosen = suggestion.candidates[index] || E3ExamDetection.preferredCandidate(suggestion.candidates);
+    if (!chosen) throw new Error(uiText('請先選擇日期'));
+    return { ...chosen, kind: suggestion.kind || 'exam', name: suggestion.name || E3ExamDetection.examName(suggestion.examType, '', E3HelperI18n.language),
+      course: suggestion.course || chosen.course, examType: suggestion.examType, reportType: suggestion.reportType,
+      group: suggestion.group, eventId: suggestion.id };
+  }
+  const holder = button.closest('[data-calendar-event-id]');
+  const item = allAssignments.find(a => String(a.eventId) === holder?.dataset.calendarEventId);
+  if (!item) throw new Error(uiText('課業資料已變更，請重新整理'));
+  return item;
+}
+
 function bindExamSuggestionEvents() {
   chrome.storage.local.get(['assignmentKindFilter']).then(storage => {
     if (['assignment', 'exam'].includes(storage.assignmentKindFilter)) assignmentKindFilter = storage.assignmentKindFilter;
   }).catch(() => {});
   document.addEventListener('click', event => {
+    const calendarButton = event.target?.closest?.('[data-calendar-action]');
+    if (calendarButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        const item = calendarItemFromAction(calendarButton);
+        if (calendarButton.dataset.calendarAction === 'google') {
+          window.open(E3CalendarExport.googleCalendarUrl(item), '_blank', 'noopener,noreferrer');
+        } else if (calendarButton.dataset.calendarAction === 'ics') {
+          E3CalendarExport.downloadIcs(item);
+          showTemporaryMessage(uiText('已下載行事曆檔案，開啟後請確認匯入'));
+        }
+      } catch (error) { showTemporaryMessage(uiText('行事曆匯出失敗：') + error.message, 'error'); }
+      return;
+    }
     const kindButton = event.target?.closest?.('[data-kind-filter]');
     if (kindButton) {
       event.preventDefault();
