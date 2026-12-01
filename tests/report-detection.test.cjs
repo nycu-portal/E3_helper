@@ -159,11 +159,11 @@ test('old exam-only caches rescan reports, unchanged combined caches are reused,
 });
 
 test('one AI call extracts mixed exams/reports, invalid output falls back locally without caching AI success', async () => {
-  const item = { id: '1', title: 'Final report and exam', courseId: '1', timestamp: Date.now(), url: source.url, text: 'Final report due 12/8' };
+  const item = { id: '1', title: 'Final course reminders', courseId: '1', timestamp: Date.now(), url: source.url, text: 'Final report due 12/8' };
   const storage = { aiSettings: { enabled: true } }; let calls = 0;
   const date = exams.dayKey(Date.now() + 86400000);
   const app = scanner(storage, [item], { E3HelperI18n: { language: 'en' }, getAISummaryConfig: () => ({ apiKey: 'fixture', model: 'fixture' }),
-    callSummaryProvider: async prompt => { calls++; assert.match(prompt, /reports/); return JSON.stringify({ exams: [{ source: 1, examType: 'final', date }], reports: [{ source: 1, reportType: 'submission', name: 'Final report', date }] }); } });
+    callSummaryProvider: async prompt => { calls++; assert.match(prompt, /Final course reminders/); assert.match(prompt, /Final report due 12\/8/); return JSON.stringify({ exams: [{ source: 1, examType: 'final', date }], reports: [{ source: 1, reportType: 'submission', name: 'Final report', date }] }); } });
   await app.scanAnnouncementExams();
   assert.equal(calls, 1); assert.equal(app.lastMerge.candidates.length, 2);
   assert.equal(storage.examExtractionCache['announcement:1'].mode, `${reports.VERSION}:ai`);
@@ -275,4 +275,32 @@ test('self-review: an explicit 23:59 deadline upgrades an accepted date-only rep
   const confirmed = reports.toReportAssignment(updated[0], exact, accepted);
   updated[0].resolvedFingerprint = exams.fingerprint(updated[0].candidates);
   assert.equal(reports.mergeSuggestions(updated, [exact], [confirmed], now)[0].state, 'accepted');
+});
+
+
+test('generic-title announcements and messages reach body extraction with bounded rotating reads', async () => {
+  const recent = Date.now();
+  const items = Array.from({ length: 10 }, (_, i) => ({ id: String(i), title: 'Final course reminders',
+    timestamp: recent - i, url: `https://e3p.nycu.edu.tw/post/${i}`, text: 'Final report due 12/20' }));
+  const excluded = [
+    { ...items[0], id: 'old', timestamp: recent - 46 * 86400000 },
+    { ...items[0], id: 'missing-url', url: '' }
+  ];
+  const storage = {}; const reads = [];
+  const app = scanner(storage, [...items, ...excluded], {
+    allMessages: [{ ...items[0], id: 'mail', url: 'https://e3p.nycu.edu.tw/mail/1' }],
+    fetchExamSourceText: async item => { reads.push(`${item.type}:${item.id}`); return item.text; }
+  });
+  await app.scanAnnouncementExams();
+  assert.equal(reads.length, 8, 'At most eight source bodies per scan');
+  assert.equal(app.lastMerge.candidates.filter(c => c.kind === 'report').length, 8);
+  assert.ok(reads.includes('message:mail'), 'Generic-title mail is eligible too');
+  await app.scanAnnouncementExams();
+  assert.equal(reads.length, 11, 'Next scan reads remaining uncached sources');
+  assert.equal(new Set(reads).size, 11);
+  await app.scanAnnouncementExams();
+  assert.equal(reads.length, 11, 'Fresh caches prevent repeated body reads');
+  await app.scanAnnouncementExams({ force: true });
+  assert.equal(reads.length, 19, 'Forced scans retain the eight-source bound');
+  assert.ok(!reads.some(key => /old|missing-url/.test(key)));
 });

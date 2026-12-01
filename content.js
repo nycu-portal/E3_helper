@@ -7312,7 +7312,7 @@ async function fetchExamSourceText(item) {
   return (node.textContent || '').replace(/[^\S\n]+/g, ' ').replace(/\n\s*\n/g, '\n').trim().slice(0, 2000);
 }
 
-// 公告與信件：有 AI 時讀內文抽取考試；沒有 AI 時用文字中的日期產生低信心建議。
+// 公告與信件：讀取近期內文抽取考試／報告，每次最多八筆並以快取輪替。
 async function scanAnnouncementExams({ force = false } = {}) {
   const DAY = 24 * 60 * 60 * 1000;
   const storage = await chrome.storage.local.get(['aiSettings', 'examExtractionCache']);
@@ -7324,7 +7324,7 @@ async function scanAnnouncementExams({ force = false } = {}) {
   const keyOf = item => `${item.type}:${item.id}`;
   const sourceKey = item => JSON.stringify([item.title, item.timestamp, item.url, item.courseId, item.courseName]);
   const items = [...allAnnouncements.map(item => ({ ...item, type: 'announcement' })), ...allMessages.map(item => ({ ...item, type: 'message' }))]
-    .filter(item => item.timestamp >= Date.now() - 45 * DAY && item.url && (E3ExamDetection.hasExamKeyword(item.title) || E3ReportDetection.hasReportKeyword(item.title)))
+    .filter(item => item.timestamp >= Date.now() - 45 * DAY && item.url)
     .sort((a, b) => b.timestamp - a.timestamp);
   const todo = items.filter(item => {
     const entry = cache[keyOf(item)];

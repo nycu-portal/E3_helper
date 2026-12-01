@@ -33,7 +33,7 @@ const path = require('node:path');
       const deadline = new Date(`${due}T23:59`).getTime();
       await chrome.storage.local.set({ interfaceLanguage: 'en', lastSeenVersion: chrome.runtime.getManifest().version, lastSyncTime: Date.now(),
         courses: [{ id: '1', fullname: '1151.123456.Course' }], notificationSettings: { desktop: false, reminders: [] },
-        announcements: [{ id: '1', title: 'Final report', courseId: '1', courseName: '1151.123456.Course', timestamp: Date.now(), url: 'https://e3p.nycu.edu.tw/post/1' }], messages: [],
+        announcements: [{ id: '1', title: 'Final course reminders', courseId: '1', courseName: '1151.123456.Course', timestamp: Date.now(), url: 'https://e3p.nycu.edu.tw/post/1' }], messages: [],
         assignments: [{ eventId: '42', name: 'Final report', courseId: '1', course: '1151.123456.Course', deadline, url: 'https://e3p.nycu.edu.tw/mod/assign/view.php?id=42', manualStatus: 'pending' }],
         syllabusExamCache: { 'https://e3p.nycu.edu.tw/pluginfile.php/2/syllabus.docx': { at: Date.now(), count: 1 } },
         examExtractionCache: { 'announcement:1': { at: Date.now(), mode: 'regex', candidates: [] } } });
