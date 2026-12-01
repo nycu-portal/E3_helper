@@ -71,7 +71,7 @@
       current += char;
       count += n;
     }
-    parts.push(currrent);
+    parts.push(current);
     return parts.join('\r\n');
   }
   function buildIcs(item, now = new Date()) {
@@ -81,7 +81,7 @@
       'BEGIN:VEVENT', `UID:e3-helper-${stableHash(event.uidKey)}@e3-helper.invalid`, `DTSTAMP:${utcDateTime(now)}`,
       event.allDay ? `DTSTART;VALUE=DATE:${localDate(event.start)}` : `DTSTART:${utcDateTime(event.start)}`,
       event.allDay ? `DTEND;VALUE=DATE:${localDate(event.end)}` : `DTEND:${utcDateTime(event.end)}`,
-      `SUMMARY6¤{escapeIcs(event.title)}`, DESCRIPTION:${escapeIcs(event.description)}`
+      `SUMMARY:${escapeIcs(event.title)}`, `DESCRIPTION:${escapeIcs(event.description)}`
     ];
     if (event.location) fields.push(`LOCATION:${escapeIcs(event.location)}`);
     if (event.url) fields.push(`URL:${event.url}`);
