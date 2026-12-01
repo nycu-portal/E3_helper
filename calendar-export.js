@@ -91,7 +91,7 @@
   function downloadIcs(item, doc = document) {
     const ics = buildIcs(item);
     const fileName = `E3-${eventFor(item).title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 80)}.ics`;
-    const url = URL.createObjectURL(new Blob(['\ufeff', ics], { type: 'text/calendar;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
     try {
       const a = doc.createElement('a');
       a.href = url;
