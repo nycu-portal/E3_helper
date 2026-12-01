@@ -1,6 +1,12 @@
 # 更新日誌 (Changelog)
 
-## [Unreleased]
+## [2.6.0] - 2026-12-01
+
+### Added
+- Export detected exams and saved coursework to an editable Google Calendar event or a downloadable `.ics` file for Apple Calendar and Outlook, without new permissions.
+- Preserve exact dates and class-slot estimates; unspecified times become all-day calendar events, and suggested dates remain selectable before export.
+
+## [2.5.0] - 2026-11-10
 
 ### Fixed
 - Preserve separate report milestones and inline groups during local extraction, keep announcement paragraph boundaries, and stop unrelated homework/exam dates from inheriting report titles.

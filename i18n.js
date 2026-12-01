@@ -38,6 +38,13 @@
   "待確認的課業數量：": "Coursework items to confirm:",
   "部分課業來源掃描失敗：": "Some coursework sources failed: ",
 
+  "加入 Google 行事曆": "Add to Google Calendar",
+  "下載 .ics": "Download .ics",
+  "已下載行事曆檔案，開啟後請確認匯入": "Calendar file downloaded. Open it to confirm import.",
+  "行事曆匯出失敗：": "Calendar export failed: ",
+  "課業資料已變更，請重新整理": "Coursework changed. Refresh the page.",
+  "建議已變更，請重新掃描": "Suggestion changed. Scan again.",
+  "請先選擇日期": "Choose a date first.",
   "預設關閉。請在擴充功能設定頁開啟並允許網站存取權。": "Off by default. Enable it in the extension settings page and allow website access.",
   "開啟網站顯示設定": "Open website display settings",
   "此開關立即儲存。": "This switch saves immediately.",
