@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "93",
   "name": "NYCU E3 Helper",
-  "version": "2.3.0",
+  "version": "2.6.0",
   "description": "__MSG_extensionDescription__",
   "permissions": [
     "storage",
@@ -32,6 +32,7 @@
         "i18n.js",
         "exam-detection.js",
         "all-sites-setting.js",
+        "calendar-export.js",
         "content.js"
       ],
       "run_at": "document_end"
