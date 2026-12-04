@@ -1,0 +1,97 @@
+name: Package E3 Helper 2.7.0
+
+on:
+  push:
+    branches:
+      - package/v2.7.0
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify JavaScript and unit tests
+        run: |
+          node --check content.js
+          node --check background.js
+          node --check report-detection.js
+          node --check calendar-export.js
+          node --test tests/*.test.cjs
+      - name: Stage Chrome Web Store extension
+        run: |
+          python3 - <<'PY'
+          import json
+          import shutil
+          from pathlib import Path
+
+          files = [
+              '128.png', 'CHANGELOG.md', 'LICENSE', 'README.en.md', 'README.md',
+              '_locales/en/messages.json', '_locales/zh_TW/messages.json',
+              'all-sites-bootstrap.js', 'all-sites-panel.css', 'all-sites-panel.html',
+              'all-sites-panel.js', 'all-sites-setting.js', 'all-sites.js',
+              'background.js', 'calendar-export.js', 'content.js',
+              'desktop-notifications.js', 'docs/features/ai-api-setup.md',
+              'docs/features/calendar-export.md', 'docs/features/coursework-reports.md',
+              'exam-detection.js', 'report-detection.js', 'i18n.js',
+              'jszip.min.js', 'manifest.json', 'notification-api.js',
+              'notification-engine.js', 'notification-settings.css',
+              'notification-settings.html', 'notification-settings.js',
+          ]
+          stage = Path('extension-package')
+          for relative in files:
+              src = Path(relative)
+              assert src.is_file(), f'Missing source file: {relative}'
+              dest = stage / relative
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(src, dest)
+
+          manifest_path = stage / 'manifest.json'
+          manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+          assert manifest['version'] == '2.6.0', manifest['version']
+          manifest['version'] = '2.7.0'
+          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+          changelog = stage / 'CHANGELOG.md'
+          body = changelog.read_text(encoding='utf-8')
+          heading = '# 更新日誌 (Changelog)\n\n'
+          assert body.startswith(heading)
+          section = (
+              '## [2.7.0] - 2026-12-04\n\n'
+              '### Added\n'
+              '- Add report coursework and detection of presentation/submission milestones across schedules, announcements and syllabus files.\n'
+              '- Include confirmed report milestones in calendar export, deadline reminders and today overview.\n\n'
+          )
+          changelog.write_text(heading + section + body[len(heading):], encoding='utf-8')
+          for name in ('README.md', 'README.en.md'):
+              doc = stage / name
+              text = doc.read_text(encoding='utf-8')
+              if name == 'README.md':
+                  assert '本指南對應 2.6.0 原始碼' in text
+                  text = text.replace('本指南對應 2.6.0 原始碼', '本指南對應 2.7.0 原始碼', 1)
+              else:
+                  assert 'the 2.6.0 extension source' in text
+                  text = text.replace('the 2.6.0 extension source', 'the 2.7.0 extension source', 1)
+              doc.write_text(text, encoding='utf-8')
+          for src in manifest['content_scripts']:
+              for js in src['js']:
+                  assert (stage / js).is_file(), f'Missing manifest JS: {js}'
+          html = (stage / 'all-sites-panel.html').read_text(encoding='utf-8')
+          assert 'report-detection.js' in html and 'calendar-export.js' in html
+          assert 'report-detection.js' in (stage / 'background.js').read_text(encoding='utf-8')
+          assert len(files) == len(list(stage.rglob('*'))) - len([p for p in stage.rglob('*') if p.is_dir()])
+          print(f'Version {manifest["version"]}: {len(files)} included files')
+          PY
+      - name: Upload store-ready extension ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: NYCU-E3-Helper-v2.7.0
+          path: extension-package/
+          if-no-files-found: error
+          retention-days: 30
