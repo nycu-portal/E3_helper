@@ -12,6 +12,8 @@ This guide describes the 2.6.0 extension source. The store release may not inclu
 
 Choose a date in an exam suggestion or use any saved coursework card, then select **Add to Google Calendar** to open a prefilled event draft and confirm **Save** in Google Calendar. Alternatively, download an `.ics` file for Apple Calendar, Outlook or another calendar application. No new browser permissions or Google OAuth are required. Date-only exams export as all-day events; inferred class times and placeholder durations are explained in the event details. Repeated imports can create duplicates.
 
+Coursework includes assignments, exams and reports. Scan course schedules/announcements or read syllabus files, then confirm suggestions before adding. Presentation and submission milestones remain separate. See [report behavior and validation](docs/features/coursework-reports.md).
+
 ## Features
 
 - A resizable sidebar with a draggable floating button, with a light theme by default and optional dark or follow-the-system themes.

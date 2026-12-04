@@ -14,7 +14,7 @@ on:
 
 jobs:
   test:
-    # Playwright 1.56.1 does not support ubuntu-26.04 (ubuntu-latest).
+    # Playwright 1.56.1 supports Ubuntu 24.04, not the newer ubuntu-latest image.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -34,6 +34,12 @@ jobs:
         run: node --test tests/*.test.cjs
       - name: Launcher and printing regression
         run: node tests/launcher-print-smoke.cjs
+      - name: Exam coursework regression
+        if: success() || failure()
+        run: node tests/exam-extension-smoke.cjs
+      - name: Report coursework regression
+        if: success() || failure()
+        run: node tests/report-extension-smoke.cjs
       - name: Existing UI regression
         if: success() || failure()
         run: node tests/ui-smoke.cjs
